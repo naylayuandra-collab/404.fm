@@ -38,46 +38,89 @@ data_vibe = {
         "saran": "dengerin lagunya sampai puas, habis itu pelan-pelan lupain ya."
     }
 }
+st.markdown("""
+    <style>
+        label, .stRadio label, .stSlider label {
+            color: #E5E5E5 !important;
+            font-weight: 500 !important;
+        }
+    </style>
+""", unsafe_allow_html=True)
 
 st.markdown("<h1 style='text-align: center; color: #1DB954;'>🟢 404.fm</h1>", unsafe_allow_html=True)
 st.markdown("<p style='text-align: center; color: #B3B3B3; font-style: italic;'>curated for your current state.</p>", unsafe_allow_html=True)
 st.write("---")
 
+# 1. Input Identitas & Mode Kurasi
 nama = st.text_input("nama kamu:")
-mood = st.selectbox("mood hari ini:", list(data_vibe.keys()))
-energi = st.slider("sisa energi:", 0, 100, 75)
+mode_kurasi = st.radio(
+    "mode kurasi:",
+    ["Acak sesuai Current State", "Filter Artis Spesifik"],
+    horizontal=True
+)
+situasi = st.selectbox("current state:", list(data_vibe.keys()))
+semua_lagu_kategori = data_vibe[situasi]["lagu"]
 
-if st.button("cek hasil", type="primary"):
+# 2. Input Dinamis Berdasarkan Mode (Tanpa Kontradiksi)
+if mode_kurasi == "Acak sesuai Current State":
+    maks_acak = min(10, len(semua_lagu_kategori))
+    jumlah_lagu = st.slider("jumlah lagu yang diinginkan:", 1, maks_acak, min(5, maks_acak))
+else:
+    hitungan_artis = {}
+    for lagu in semua_lagu_kategori:
+        nama_artis = lagu.split(" - ")[0].strip() if " - " in lagu else lagu.split("-")[0].strip()
+        hitungan_artis[nama_artis] = hitungan_artis.get(nama_artis, 0) + 1
+
+    opsi_artis = [f"{artis} ({jml} lagu)" for artis, jml in sorted(hitungan_artis.items())]
+    artis_pilihan = st.selectbox("pilih artis (otomatis sesuai state):", opsi_artis)
+
+platform = st.radio("putar di platform:", ["Spotify", "YouTube Music"], horizontal=True)
+
+# 3. Eksekusi Rekomendasi
+if st.button("buat playlist", type="primary"):
     if nama.strip() == "":
         st.warning("isi dulu nama kamu ya!")
     else:
-        info = data_vibe[mood]
-        lagu_pilihan = random.choice(info["lagu"])
-        status_terpilih = random.choice(info["julukan"])
-        
-        bonus_hoki = [random.randint(10, 30) for _ in range(2)]
-        skor_hoki = min(100, (energi // 2) + sum(bonus_hoki))
-        
-        if energi >= 80:
-            teks_energi = f"energi: {energi}% (masih seger banget)"
-        elif energi >= 40:
-            teks_energi = f"energi: {energi}% (mulai capek dikit)"
+        info = data_vibe[situasi]
+
+        if mode_kurasi == "Acak sesuai Current State":
+            daftar_lagu = random.sample(semua_lagu_kategori, jumlah_lagu)
+            sub_info = f"Mode Acak • {len(daftar_lagu)} Lagu"
         else:
-            teks_energi = f"energi: {energi}% (butuh kasur sekarang juga)"
-            
+            artis_target = artis_pilihan.rsplit(" (", 1)[0]
+            daftar_lagu = [
+                lagu for lagu in semua_lagu_kategori
+                if (lagu.split(" - ")[0].strip() if " - " in lagu else lagu.split("-")[0].strip()) == artis_target
+            ]
+            sub_info = f"Artis: {artis_target} • {len(daftar_lagu)} Lagu Tersedia"
+
+        # Kartu Ringkasan
         st.markdown(f"""
             <div class="card">
                 <h3 style="color: #FFFFFF; text-align: center;">playlist buat {nama}</h3>
-                <p style="color: #FACC15; text-align: center; font-weight: bold;">status: {status_terpilih}</p>
-                <div style="background-color: #282828; padding: 12px; border-radius: 8px; text-align: center; margin: 10px 0;">
-                    <b>lagu buat kamu:</b><br>{lagu_pilihan}
-                </div>
-                <p style="color: #B3B3B3;">⚡ {teks_energi}</p>
-                <p style="color: #38BDF8;">🍀 hoki hari ini: {skor_hoki}%</p>
-                <p style="color: #B3B3B3; font-style: italic; text-align: center;">catatan: "{info['saran']}"</p>
+                <p style="color: #FACC15; text-align: center; font-weight: bold;">{situasi} ({platform})</p>
+                <p style="color: #4ADE80; text-align: center; font-size: 13px; margin-top: -8px;">{sub_info}</p>
+                <p style="color: #B3B3B3; font-style: italic; text-align: center;">"{info['saran']}"</p>
             </div>
         """, unsafe_allow_html=True)
-        
-        query = urllib.parse.quote(lagu_pilihan)
-        url_spotify = f"https://open.spotify.com/search/{query}"
-        st.markdown(f"<a href='{url_spotify}' target='_blank'><button style='width: 100%; background-color: #1DB954; color: #121212; padding: 10px; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; margin-top: 10px;'>putar di Spotify ↗</button></a>", unsafe_allow_html=True)
+
+        st.write("")
+        st.subheader("Daftar Rekomendasi Lagu:")
+
+        for i, lagu in enumerate(daftar_lagu, start=1):
+            query = urllib.parse.quote(lagu)
+            if platform == "Spotify":
+                url = f"https://open.spotify.com/search/{query}"
+                warna_tombol = "#1DB954"
+                warna_teks = "#121212"
+            else:
+                url = f"https://music.youtube.com/search?q={query}"
+                warna_tombol = "#FF0000"
+                warna_teks = "#FFFFFF"
+
+            st.markdown(f"""
+                <div style="display: flex; justify-content: space-between; align-items: center; background-color: #282828; padding: 10px 15px; border-radius: 8px; margin-bottom: 8px;">
+                    <span style="color: white;"><b>{i}.</b> {lagu}</span>
+                    <a href='{url}' target='_blank' style="background-color: {warna_tombol}; color: {warna_teks}; padding: 5px 12px; border-radius: 5px; text-decoration: none; font-weight: bold; font-size: 13px;">Putar ↗</a>
+                </div>
+            """, unsafe_allow_html=True)
