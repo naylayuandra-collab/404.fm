@@ -1,2 +1,4 @@
 # 404.fm
-press play on your mood
+curated for your current state
+
+**Buka Aplikasi Web:** https://404fm-yuanares.streamlit.app
